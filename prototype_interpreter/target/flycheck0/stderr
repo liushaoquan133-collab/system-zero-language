@@ -1,0 +1,4 @@
+    Checking prototype_interpreter v0.1.0 (/home/rod/项目/system-zero/prototype_interpreter)
+error: could not compile `prototype_interpreter` (lib test) due to 17 previous errors
+warning: build failed, waiting for other jobs to finish...
+error: could not compile `prototype_interpreter` (lib) due to 17 previous errors
