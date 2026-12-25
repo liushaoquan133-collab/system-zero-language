@@ -51,6 +51,7 @@ pub enum ExprKind<E> {
     Boolean(bool),
 
     List(Vec<E>),
+    EmptyList(Type),
     Pair(Box<E>, Box<E>),
 
     Add(Box<E>, Box<E>),
@@ -72,6 +73,13 @@ pub enum ExprKind<E> {
         body: Box<E>,
     },
     Apply(Box<E>, Box<E>),
+
+    Cons(Box<E>, Box<E>),
+    /* FoldRight {
+        function: Box<E>,
+        initial: Box<E>,
+        list: Box<E>,
+    }, */
 }
 
 type TypeEnv = HashMap<String, Type>;
@@ -171,6 +179,12 @@ impl Expr {
         }
     }
 
+    pub fn empty_list(t: Type) -> Self {
+        Self {
+            kind: ExprKind::EmptyList(t),
+        }
+    }
+
     pub fn pair(element_0: Self, element_1: Self) -> Self {
         Self {
             kind: ExprKind::Pair(Box::new(element_0), Box::new(element_1)),
@@ -186,6 +200,29 @@ impl Expr {
     pub fn cond(pred: Self, then: Self, orelse: Self) -> Self {
         Self {
             kind: ExprKind::Cond(Box::new(pred), Box::new(then), Box::new(orelse)),
+        }
+    }
+
+    pub fn first(x: Self) -> Self {
+        Self {
+            kind: ExprKind::First(Box::new(x)),
+        }
+    }
+    pub fn last(x: Self) -> Self {
+        Self {
+            kind: ExprKind::Last(Box::new(x)),
+        }
+    }
+
+    pub fn len(list: Self) -> Self {
+        Self {
+            kind: ExprKind::Length(Box::new(list)),
+        }
+    }
+
+    pub fn cons(head: Self, tail: Self) -> Self {
+        Self {
+            kind: ExprKind::Cons(Box::new(head), Box::new(tail)),
         }
     }
 
@@ -291,6 +328,7 @@ impl Expr {
                 ExprKind::Int(i) => Some(Value::Int(*i)),
                 ExprKind::Boolean(b) => Some(Value::Boolean(*b)),
                 ExprKind::List(_) => todo!(),
+                ExprKind::EmptyList(_) => todo!(),
                 ExprKind::Pair(_, _) => todo!(),
                 //               ExprKind::Pair(_, _) => todo!(),
                 ExprKind::Add(lhs, rhs) => {
@@ -326,6 +364,7 @@ impl Expr {
                     }
                 }
                 ExprKind::Length(_) | ExprKind::First(_) | ExprKind::Last(_) => todo!(),
+                ExprKind::Cons(_, _) => todo!(),
                 ExprKind::TypeOf(e) => Some(Value::Type(e.to_checked().ok()?.ty())),
                 ExprKind::Var(_) | ExprKind::Let(_, _, _) => unimplemented!(),
                 ExprKind::Apply(_, _)
@@ -351,7 +390,7 @@ impl TypeCheckedExpr {
             }
         }
     } */
-
+    #[warn(deprecated)]
     pub fn empty_list(elem_type: Type) -> Self {
         Self {
             kind: ExprKind::List(vec![]),
@@ -423,6 +462,10 @@ impl TypeCheckedExpr {
                     t: init.t,
                 })
             } */
+            ExprKind::EmptyList(t) => Ok(Self {
+                kind: ExprKind::List(vec![]),
+                t: Type::List(Box::new(t.clone())),
+            }),
             ExprKind::Pair(a, b) => {
                 let a_checked = Self::check(a.as_ref(), env)?;
                 let b_checked = Self::check(b.as_ref(), env)?;
@@ -474,39 +517,37 @@ impl TypeCheckedExpr {
             }
 
             ExprKind::First(l) => {
-                if let e @ TypeCheckedExpr {
-                    kind: _,
-                    t: Type::List(_),
-                } = Self::check(l.as_ref(), env)?
-                {
-                    let t = e.t.clone();
-                    Ok(Self {
-                        kind: ExprKind::First(Box::new(e)),
-                        t,
-                    })
-                } else {
-                    Err(TypeError {})
-                }
+                let checked = Self::check(l, env)?;
+
+                let t = match &checked.t {
+                    Type::List(elem_type) => elem_type.as_ref().clone(),
+                    Type::Pair(a_type, _) => a_type.as_ref().clone(),
+                    _ => Err(TypeError {})?,
+                };
+
+                Ok(Self {
+                    kind: ExprKind::First(Box::new(checked)),
+                    t,
+                })
             }
             ExprKind::Last(l) => {
-                if let e @ TypeCheckedExpr {
-                    kind: _,
-                    t: Type::List(_),
-                } = Self::check(l.as_ref(), env)?
-                {
-                    let t = e.t.clone();
-                    Ok(Self {
-                        kind: ExprKind::Last(Box::new(e)),
-                        t,
-                    })
-                } else {
-                    Err(TypeError {})
-                }
+                let checked = Self::check(l, env)?;
+
+                let t = match &checked.t {
+                    Type::List(elem_type) => elem_type.as_ref().clone(),
+                    Type::Pair(_, b_type) => b_type.as_ref().clone(),
+                    _ => Err(TypeError {})?,
+                };
+
+                Ok(Self {
+                    kind: ExprKind::Last(Box::new(checked)),
+                    t,
+                })
             }
             ExprKind::Length(l) => {
                 if let e @ TypeCheckedExpr {
-                    kind: ExprKind::List(_),
-                    t: Type::List(_),
+                    kind: _,
+                    t: Type::List(_) | Type::Pair(_, _),
                 } = Self::check(l, env)?
                 {
                     Ok(Self {
@@ -515,6 +556,28 @@ impl TypeCheckedExpr {
                     })
                 } else {
                     Err(TypeError {})
+                }
+            }
+
+            ExprKind::Cons(head, list) => {
+                let head_checked = Self::check(head.as_ref(), env)?;
+                let list_checked = Self::check(list.as_ref(), env)?;
+                let list_type = list_checked.t.clone();
+                match (&head_checked.t, &list_type) {
+                    (h, Type::List(l)) => {
+                        if h == l.as_ref() {
+                            Ok(Self {
+                                kind: ExprKind::Cons(
+                                    Box::new(head_checked),
+                                    Box::new(list_checked),
+                                ),
+                                t: list_type,
+                            })
+                        } else {
+                            Err(TypeError {})
+                        }
+                    }
+                    _ => Err(TypeError {}),
                 }
             }
 
@@ -697,6 +760,11 @@ impl TypeCheckedExpr {
                 }
                 Ok(Value::List(v_ok.into()))
             } */
+            ExprKind::EmptyList(t) => Ok(TypeCheckedExpr {
+                kind: ExprKind::List(vec![]),
+                t: t.clone(),
+            }
+            .eval_env(env)?),
             ExprKind::Pair(a, b) => {
                 let values: (Value, Value) = (a.eval_env(env)?, b.eval_env(env)?);
 
@@ -742,37 +810,45 @@ impl TypeCheckedExpr {
                     _ => Err(EvalError::InvalidCondition),
                 }
             }
-            ExprKind::First(l) => {
-                //Shall we make it lazy?
-                if let ExprKind::List(v) = &l.as_ref().kind {
-                    match v.first() {
-                        Some(e) => Ok(e.eval_env(env)?),
-                        None => Err(EvalError::IndexError), //暂时设置成这个，然后我们看要不要设置表示“没找到/没有”的错误类型
-                    }
-                } else {
-                    Err(EvalError::InvalidOperandTypes)
+            ExprKind::First(e) => {
+                //We'll make it lazy some time later
+                match e.eval_env(env)? {
+                    Value::List(values) => values.into_iter().next().ok_or(EvalError::IndexError),
+                    Value::Pair(first, _) => Ok(*first),
+                    _ => Err(EvalError::InvalidOperandTypes),
                 }
             }
-            ExprKind::Last(l) => {
-                //Shall we make it lazy?
-                if let ExprKind::List(v) = &l.as_ref().kind {
-                    match v.last() {
-                        Some(e) => Ok(e.eval_env(env)?),
-                        None => Err(EvalError::IndexError),
+            ExprKind::Last(e) => {
+                //We'll make it lazy some time later
+                match e.eval_env(env)? {
+                    Value::List(values) => {
+                        values.into_iter().next_back().ok_or(EvalError::IndexError)
                     }
-                } else {
-                    Err(EvalError::InvalidOperandTypes)
+                    Value::Pair(_, last) => Ok(*last),
+                    _ => Err(EvalError::InvalidOperandTypes),
                 }
             }
             ExprKind::Length(l) => {
-                if let ExprKind::List(v) = l.as_ref().kind() {
+                if let Value::List(v) = l.eval_env(env)? {
                     if let Ok(converted) = v.len().try_into() {
                         Ok(Value::Int(converted))
                     } else {
-                        Err(EvalError::Overflow) //不确定这算不算Overflow......希望如此
+                        Err(EvalError::Overflow) //不确定这算不算Overflow......希望如此 
+                        //EDIT: usize->i64转换算Overflow,暂不需要细分
                     }
                 } else {
                     Err(EvalError::InvalidOperandTypes)
+                }
+            }
+            ExprKind::Cons(head, tail) => {
+                let head_eval = head.eval_env(env)?;
+                let tail_eval = tail.eval_env(env)?;
+                match tail_eval {
+                    Value::List(mut v) => {
+                        v.insert(0, head_eval);
+                        Ok(Value::List(v))
+                    }
+                    _ => Err(EvalError::InvalidOperandTypes),
                 }
             }
             ExprKind::TypeOf(e) => Ok(Value::Type(e.t.clone())),
@@ -826,61 +902,5 @@ impl TryFrom<&Expr> for TypeCheckedExpr {
 
     fn try_from(expr: &Expr) -> Result<Self, Self::Error> {
         Self::check(expr, &TypeEnv::new())
-
-        /* match &expr.kind {
-            ExprKind::Int(i) => Ok(Self {
-                kind: ExprKind::Int(*i),
-                t: Type::Int,
-            }),
-
-            ExprKind::Boolean(b) => Ok(Self {
-                kind: ExprKind::Boolean(*b),
-                t: Type::Boolean,
-            }),
-
-            ExprKind::Add(lhs, rhs) => {
-                let left = Self::try_from(lhs.as_ref())?;
-                let right = Self::try_from(rhs.as_ref())?;
-
-                let t = match (left.t, right.t) {
-                    (Type::Int, Type::Int) => Type::Int,
-                    (Type::Boolean, Type::Boolean) => Type::Boolean,
-                    _ => return Err(TypeError {}),
-                };
-
-                Ok(Self {
-                    kind: ExprKind::Add(Box::new(left), Box::new(right)),
-                    t,
-                })
-            }
-
-            ExprKind::Cond(pred, then, orelse) => {
-                let predchild = Self::try_from(pred.as_ref())?;
-                let thenchild = Self::try_from(then.as_ref())?;
-                let elsechild = Self::try_from(orelse.as_ref())?;
-                let t = match (thenchild.t, elsechild.t) {
-                    (t1, t2) if t1 == t2 => t1,
-                    (t2, t3) if t2 == t3 => Err(TypeError {})?,
-                    (_, _) => Err(TypeError {})?,
-                };
-                Ok(Self {
-                    kind: ExprKind::Cond(
-                        Box::new(predchild),
-                        Box::new(thenchild),
-                        Box::new(elsechild),
-                    ),
-                    t: t,
-                })
-            }
-            ExprKind::TypeOf(e) => {
-                let te = Self::try_from(e.as_ref())?;
-                Ok(Self {
-                    kind: ExprKind::TypeOf(Box::new(te)),
-                    t: Type::MetaType,
-                })
-            }
-
-            ExprKind::Var(_) | ExprKind::Let(_, _, _) => unimplemented!(),
-        } */
     }
 }
