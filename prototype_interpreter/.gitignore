@@ -1,1 +1,5 @@
 /target
+/target/debug
+/target/flycheck0
+/target/.rustc_info.json
+/target/CACHEDIR.TAG
