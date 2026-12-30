@@ -33,6 +33,10 @@ pub enum ExprKind<E, N = String> {
 
     Add(Box<E>, Box<E>),
     Cond(Box<E>, Box<E>, Box<E>),
+    While {
+        pred: Box<E>,
+        body: Box<E>,
+    },
 
     First(Box<E>),
     Last(Box<E>),
@@ -132,6 +136,15 @@ impl Expr {
     pub fn cond(pred: Self, then: Self, orelse: Self) -> Self {
         Self {
             kind: ExprKind::Cond(Box::new(pred), Box::new(then), Box::new(orelse)),
+        }
+    }
+
+    pub fn while_expr(pred: Self, body: Self) -> Self {
+        Self {
+            kind: ExprKind::While {
+                pred: Box::new(pred),
+                body: Box::new(body),
+            },
         }
     }
 

@@ -193,6 +193,10 @@ impl Resolver {
                 self.resolve_boxed(then)?,
                 self.resolve_boxed(orelse)?,
             ),
+            While { pred, body } => While {
+                pred: self.resolve_boxed(pred)?,
+                body: self.resolve_boxed(body)?,
+            },
 
             Pair(a, b) => Pair(self.resolve_boxed(a)?, self.resolve_boxed(b)?),
             EmptyList(t) => EmptyList(t.clone()),

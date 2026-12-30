@@ -1,0 +1,16 @@
+let make_counter = lambda(initial: Int) {
+    let mut count = initial;
+
+    lambda(step: Int) {
+        count = count + step;
+        count
+    }
+};
+let counter = make_counter(0);
+let alias = counter;
+
+counter(1);
+alias(1);
+counter(1)
+
+

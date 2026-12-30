@@ -2,7 +2,7 @@ use crate::ast::{Expr, ExprKind, Mutability, Mutability::*, ResolvedBindingExpr,
 use crate::builtin::{BUILTINS, Builtin};
 use crate::error::TypeError;
 use crate::resolve::{BindingId, ResolvedName};
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 
 pub type TypeEnv = HashMap<BindingId, BindingInfo>;
 
@@ -186,6 +186,32 @@ impl TypeCheckedExpr {
                         Box::new(elsechild),
                     ),
                     t: t,
+                })
+            }
+
+            ExprKind::While { pred, body } => {
+                let checked_pred = Self::check(pred, env)?;
+                if checked_pred.t != Type::Boolean {
+                    return Err(TypeError::TypeMismatch {
+                        expected: Type::Boolean,
+                        found: checked_pred.t,
+                    });
+                }
+
+                let checked_body = Self::check(body, env)?;
+
+                if checked_body.t != Type::Unit {
+                    return Err(TypeError::TypeMismatch {
+                        expected: Type::Unit,
+                        found: checked_body.t,
+                    });
+                }
+                Ok(Self {
+                    kind: ExprKind::While {
+                        pred: Box::new(checked_pred),
+                        body: Box::new(checked_body),
+                    },
+                    t: Type::Unit,
                 })
             }
 
@@ -486,6 +512,93 @@ impl TypeCheckedExpr {
                     (_, _) => Err(TypeError {}),
                 }, */
                 // (TypeCheckedExpr { kind: _, .. }, _) => Err(TypeError {}),
+            }
+        }
+    }
+    pub fn free_variables(&self) -> HashSet<BindingId> {
+        use ExprKind::*;
+        match &self.kind {
+            Unit | Int(_) | Boolean(_) => HashSet::new(),
+            Seq(first, second) => {
+                let mut first_fv = first.free_variables();
+                first_fv.extend(second.free_variables());
+                first_fv
+            }
+            Add(lhs, rhs) | Pair(lhs, rhs) => {
+                let mut lhs_fv = lhs.free_variables();
+                lhs_fv.extend(rhs.free_variables());
+                lhs_fv
+            }
+            Cond(pred, then, orelse) => {
+                let mut fv = pred.free_variables();
+                fv.extend(then.free_variables());
+                fv.extend(orelse.free_variables());
+                fv
+            }
+            While { pred, body } => {
+                let mut fv = pred.free_variables();
+                fv.extend(body.free_variables());
+                fv
+            }
+            EmptyList(_) => HashSet::new(),
+            List(v) => {
+                let mut fv = HashSet::new();
+                for e in v {
+                    fv.extend(e.free_variables());
+                }
+                fv
+            }
+            First(l) | Last(l) | Length(l) | Tail(l) | IsEmpty(l) => l.free_variables(),
+            Cons(head, tail) => {
+                let mut fv = head.free_variables();
+                fv.extend(tail.free_variables());
+                fv
+            }
+            TypeOf(e) => e.free_variables(),
+            TypeLiteral(_) => HashSet::new(),
+
+            Var(n) => {
+                let mut fv = HashSet::<BindingId>::new();
+                fv.insert(n.bind);
+                fv
+            }
+            Let {
+                name,
+                mutability: _,
+                init,
+                body,
+            } => {
+                let mut fv = body.free_variables();
+                fv.remove(&name.bind);
+                fv.extend(init.free_variables());
+                fv
+            }
+            LetRec {
+                name, init, body, ..
+            } => {
+                let mut fv = body.free_variables();
+                fv.extend(init.free_variables());
+                fv.remove(&name.bind);
+                fv
+            }
+            Lambda {
+                param,
+                param_type: _,
+                body,
+            } => {
+                let mut fv = body.free_variables();
+                fv.insert(param.bind);
+                fv
+            }
+            Apply(func, arg) => {
+                let mut fv = arg.free_variables();
+                fv.extend(func.free_variables());
+                fv
+            }
+            Assign { target, value } => {
+                let mut fv = value.free_variables();
+                fv.insert(target.bind);
+                fv
             }
         }
     }

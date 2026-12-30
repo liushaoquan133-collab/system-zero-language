@@ -38,5 +38,5 @@ pub fn interpret_source(source: &str) -> Result<Value, InterpreterError> {
     let mut scanner = Scanner::new(source);
     let tokens = scanner.scan_tokens()?;
     let mut parser = Parser::new(&tokens);
-    Ok(parser.parse().unwrap().run()?)
+    Ok(parser.parse()?.run()?)
 }

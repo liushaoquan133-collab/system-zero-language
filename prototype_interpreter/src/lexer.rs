@@ -25,6 +25,7 @@ pub enum TokenKind {
     False,
     If,
     Else,
+    While,
     Lambda,
     Fn,
     Eof,
@@ -145,6 +146,7 @@ impl<'a> Scanner<'a> {
                     "fn" => self.tokens_add(TokenKind::Fn),
                     "if" => self.tokens_add(TokenKind::If),
                     "else" => self.tokens_add(TokenKind::Else),
+                    "while" => self.tokens_add(TokenKind::While),
                     _ => self.tokens_add(TokenKind::Identifier(lexeme.to_string())),
                 }
             }

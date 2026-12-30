@@ -208,6 +208,13 @@ impl<'a> Parser<'a> {
         Ok(Expr::cond(pred, then, orelse))
     }
 
+    pub fn parse_while(&mut self) -> Result<Expr, ParseError> {
+        self.consume(TokenKind::While)?;
+        let pred = self.parse_expr()?;
+        let body = self.parse_block()?;
+        Ok(Expr::while_expr(pred, body))
+    }
+
     pub fn parse_lambda(&mut self) -> Result<Expr, ParseError> {
         use self::TokenKind::*;
         self.consume(Lambda)?;
@@ -359,6 +366,7 @@ impl<'a> Parser<'a> {
             // Some(TokenKind::Let) => self.parse_let(), -> parse_sequence
             Some(TokenKind::Lambda) => self.parse_lambda(),
             Some(TokenKind::If) => self.parse_if(),
+            Some(TokenKind::While) => self.parse_while(),
             /* Some(TokenKind::Identifier(x)) => match &self
                 .tokens
                 .get(self.current + 1)

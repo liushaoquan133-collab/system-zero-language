@@ -123,6 +123,21 @@ impl Evaluator {
                     _ => Err(EvalError::InvalidCondition),
                 }
             }
+            ExprKind::While { pred, body } => loop {
+                match self.eval_env(pred, env)? {
+                    Value::Boolean(true) => {
+                        self.eval_env(body, env)?;
+                    }
+
+                    Value::Boolean(false) => {
+                        break Ok(Value::Unit);
+                    }
+
+                    _ => {
+                        break Err(EvalError::InvalidCondition);
+                    }
+                }
+            },
             ExprKind::First(e) => {
                 //We'll make it lazy some time later
                 match self.eval_env(e, env)? {
