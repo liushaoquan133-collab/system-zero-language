@@ -1,6 +1,10 @@
+use std::collections::HashSet;
+
+use crate::TypeCheckedExpr;
 use crate::ast::{Expr, ExprKind};
 use crate::error::InterpreterError;
 use crate::eval::Value;
+use crate::resolve::BindingId;
 
 #[warn(dead_code)]
 #[derive(Debug)]
@@ -13,6 +17,10 @@ pub enum AbstractValue {
     Constant(Value),
     Unknown,
     Invalid,
+}
+
+pub struct CaptureInfo {
+    pub captures: HashSet<BindingId>,
 }
 
 #[warn(incomplete_features)]
@@ -92,3 +100,5 @@ impl Expr {
         Ok(diagnostics)
     }
 }
+
+impl TypeCheckedExpr {}

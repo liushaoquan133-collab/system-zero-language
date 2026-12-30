@@ -160,6 +160,22 @@ impl TypeCheckedExpr {
                 })
             }
 
+            ExprKind::Equals(lhs, rhs) => {
+                let left = Self::check(lhs.as_ref(), env)?;
+                let right = Self::check(rhs.as_ref(), env)?;
+                if left.t != right.t {
+                    return Err(TypeError::TypeMismatch {
+                        expected: right.t,
+                        found: left.t,
+                    });
+                }
+
+                Ok(Self {
+                    kind: ExprKind::Equals(Box::new(left), Box::new(right)),
+                    t: Type::Boolean,
+                })
+            }
+
             ExprKind::Cond(pred, then, orelse) => {
                 let predchild = Self::check(pred.as_ref(), env)?;
                 if &predchild.t != &Type::Boolean {
@@ -524,7 +540,7 @@ impl TypeCheckedExpr {
                 first_fv.extend(second.free_variables());
                 first_fv
             }
-            Add(lhs, rhs) | Pair(lhs, rhs) => {
+            Add(lhs, rhs) | Equals(lhs, rhs) | Pair(lhs, rhs) => {
                 let mut lhs_fv = lhs.free_variables();
                 lhs_fv.extend(rhs.free_variables());
                 lhs_fv

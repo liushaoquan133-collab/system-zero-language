@@ -114,6 +114,22 @@ impl Evaluator {
                     (Value::Builtin(_), _) | (_, Value::Builtin(_)) => todo!(),
                 }
             }
+            ExprKind::Equals(lhs, rhs) => {
+                let lv = self.eval_env(lhs, env)?;
+                let rv = self.eval_env(rhs, env)?;
+                match (lv, rv) {
+                    (Value::Unit, Value::Unit) => Ok(Value::Boolean(true)),
+                    (Value::Int(li), Value::Int(ri)) => {
+                        if li == ri {
+                            Ok(Value::Boolean(true))
+                        } else {
+                            Ok(Value::Boolean(false))
+                        }
+                    }
+                    (Value::Boolean(b1), Value::Boolean(b2)) => Ok(Value::Boolean(!(b1 ^ b2))),
+                    _ => todo!(),
+                }
+            }
             ExprKind::Cond(pred, then, orelse) => {
                 //predicate在eval前应已完成类型检查,
                 //then与orelse同理

@@ -32,6 +32,7 @@ pub enum ExprKind<E, N = String> {
     Pair(Box<E>, Box<E>),
 
     Add(Box<E>, Box<E>),
+    Equals(Box<E>, Box<E>),
     Cond(Box<E>, Box<E>, Box<E>),
     While {
         pred: Box<E>,
@@ -130,6 +131,12 @@ impl Expr {
     pub fn add(lhs: Self, rhs: Self) -> Self {
         Self {
             kind: ExprKind::Add(Box::new(lhs), Box::new(rhs)),
+        }
+    }
+
+    pub fn equals(lhs: Self, rhs: Self) -> Self {
+        Self {
+            kind: ExprKind::Equals(Box::new(lhs), Box::new(rhs)),
         }
     }
 

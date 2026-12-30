@@ -188,6 +188,8 @@ impl Resolver {
             Boolean(b) => Boolean(*b),
 
             Add(a, b) => Add(self.resolve_boxed(a)?, self.resolve_boxed(b)?),
+            Equals(a, b) => Equals(self.resolve_boxed(a)?, self.resolve_boxed(b)?),
+
             Cond(pred, then, orelse) => Cond(
                 self.resolve_boxed(pred)?,
                 self.resolve_boxed(then)?,

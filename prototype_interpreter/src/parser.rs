@@ -199,6 +199,15 @@ impl<'a> Parser<'a> {
         Ok(left)
     }
 
+    pub fn parse_equal(&mut self) -> Result<Expr, ParseError> {
+        let mut left = self.parse_addition()?;
+        while self.match_token(TokenKind::EqualCmp) {
+            let right = self.parse_addition()?;
+            left = Expr::equals(left, right);
+        }
+        Ok(left)
+    }
+
     pub fn parse_if(&mut self) -> Result<Expr, ParseError> {
         self.consume(TokenKind::If)?;
         let pred = self.parse_expr()?;
@@ -253,7 +262,7 @@ impl<'a> Parser<'a> {
         // x = 1 -> continue
         // x + 1 = 1 -> continue
         // y = x = 1 -> continue
-        let lhs = self.parse_addition()?;
+        let lhs = self.parse_equal()?;
         if !self.match_token(TokenKind::Equal) {
             return Ok(lhs);
         }

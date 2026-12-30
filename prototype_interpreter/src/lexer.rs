@@ -16,6 +16,7 @@ pub enum TokenKind {
     Comma,
     Arrow,
     Equal,
+    EqualCmp,
     Identifier(String),
     Number(i64),
     Let,
@@ -101,7 +102,14 @@ impl<'a> Scanner<'a> {
             ';' => self.tokens_add(Semicolon),
             ':' => self.tokens_add(Colon),
             ',' => self.tokens_add(Comma),
-            '=' => self.tokens_add(Equal),
+            '=' => {
+                if self.peek().is_some_and(|c| -> bool { c == '=' }) {
+                    self.scanner_advance();
+                    self.tokens_add(EqualCmp);
+                } else {
+                    self.tokens_add(Equal);
+                }
+            }
 
             ' ' | '\t' | '\r' => {}
 
