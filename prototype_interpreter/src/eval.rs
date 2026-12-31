@@ -127,7 +127,7 @@ impl Evaluator {
                         }
                     }
                     (Value::Boolean(b1), Value::Boolean(b2)) => Ok(Value::Boolean(!(b1 ^ b2))),
-                    _ => todo!(),
+                    _ => Err(EvalError::InvalidOperandTypes),
                 }
             }
             ExprKind::Cond(pred, then, orelse) => {

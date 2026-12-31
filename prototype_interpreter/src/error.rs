@@ -11,6 +11,8 @@ pub enum TypeError {
 
     InvalidOperandTypes { left: Type, right: Type },
 
+    UnsupportedOperandType { expected: Type, found: Type },
+
     NotAFunction { found: Type },
 
     BranchTypeMismatch { then_type: Type, else_type: Type },

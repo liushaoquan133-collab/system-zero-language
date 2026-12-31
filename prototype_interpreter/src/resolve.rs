@@ -1,4 +1,5 @@
 use std::collections::HashMap;
+use std::rc::Rc;
 
 use crate::Value;
 use crate::ast::{ExprKind, Mutability, ResolvedBindingExpr};
@@ -13,9 +14,15 @@ pub enum BindingId {
     Local(u32),
 }
 
+pub struct BindingMetadata {
+    pub name: String,
+}
+
+pub type BindingTable = HashMap<BindingId, BindingMetadata>;
+
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ResolvedName {
-    pub name: String,
+    pub name: Rc<str>,
     pub bind: BindingId,
 }
 
@@ -111,7 +118,7 @@ impl Resolver {
                 self.exit_scope();
                 Let {
                     name: ResolvedName {
-                        name: name.to_string(),
+                        name: Rc::from(name.as_str()),
                         bind: id,
                     },
                     mutability: *mutability,
@@ -136,7 +143,7 @@ impl Resolver {
 
                 LetRec {
                     name: ResolvedName {
-                        name: name.to_string(),
+                        name: Rc::from(name.as_str()),
                         bind: id,
                     },
                     mutability: *mutability,
@@ -148,7 +155,7 @@ impl Resolver {
 
             Assign { target, value } => Assign {
                 target: ResolvedName {
-                    name: target.to_string(),
+                    name: Rc::from(target.as_str()),
                     bind: self.lookup(target)?,
                 },
                 value: self.resolve_boxed(value)?,
@@ -166,7 +173,7 @@ impl Resolver {
 
                 Lambda {
                     param: ResolvedName {
-                        name: param.to_string(),
+                        name: Rc::from(param.as_str()),
                         bind: id,
                     },
                     param_type: param_type.clone(),
@@ -217,7 +224,7 @@ impl Resolver {
             Cons(head, tail) => Cons(self.resolve_boxed(head)?, self.resolve_boxed(tail)?),
 
             Var(name) => Var(ResolvedName {
-                name: name.clone(),
+                name: Rc::from(name.as_str()),
                 bind: self.lookup(name)?,
             }),
         };

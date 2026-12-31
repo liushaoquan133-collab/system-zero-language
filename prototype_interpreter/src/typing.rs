@@ -163,17 +163,25 @@ impl TypeCheckedExpr {
             ExprKind::Equals(lhs, rhs) => {
                 let left = Self::check(lhs.as_ref(), env)?;
                 let right = Self::check(rhs.as_ref(), env)?;
-                if left.t != right.t {
-                    return Err(TypeError::TypeMismatch {
-                        expected: right.t,
-                        found: left.t,
-                    });
+                match (&left.t, &right.t) {
+                    (Type::Unit, Type::Unit)
+                    | (Type::Int, Type::Int)
+                    | (Type::Boolean, Type::Boolean) => Ok(Self {
+                        kind: ExprKind::Equals(Box::new(left), Box::new(right)),
+                        t: Type::Boolean,
+                    }),
+                    (
+                        t1 @ (Type::Unit | Type::Int | Type::Boolean),
+                        t2 @ (Type::Unit | Type::Int | Type::Boolean),
+                    ) => Err(TypeError::TypeMismatch {
+                        expected: t1.clone(),
+                        found: t2.clone(),
+                    }),
+                    (t1, _) => Err(TypeError::UnsupportedOperandType {
+                        expected: Type::Int,
+                        found: t1.clone(),
+                    }),
                 }
-
-                Ok(Self {
-                    kind: ExprKind::Equals(Box::new(left), Box::new(right)),
-                    t: Type::Boolean,
-                })
             }
 
             ExprKind::Cond(pred, then, orelse) => {
@@ -531,7 +539,7 @@ impl TypeCheckedExpr {
             }
         }
     }
-    pub fn free_variables(&self) -> HashSet<BindingId> {
+    pub fn free_variables(&self) -> HashSet<ResolvedName> {
         use ExprKind::*;
         match &self.kind {
             Unit | Int(_) | Boolean(_) => HashSet::new(),
@@ -574,8 +582,8 @@ impl TypeCheckedExpr {
             TypeLiteral(_) => HashSet::new(),
 
             Var(n) => {
-                let mut fv = HashSet::<BindingId>::new();
-                fv.insert(n.bind);
+                let mut fv = HashSet::<ResolvedName>::new();
+                fv.insert(n.clone());
                 fv
             }
             Let {
@@ -585,7 +593,7 @@ impl TypeCheckedExpr {
                 body,
             } => {
                 let mut fv = body.free_variables();
-                fv.remove(&name.bind);
+                fv.remove(&name);
                 fv.extend(init.free_variables());
                 fv
             }
@@ -594,7 +602,7 @@ impl TypeCheckedExpr {
             } => {
                 let mut fv = body.free_variables();
                 fv.extend(init.free_variables());
-                fv.remove(&name.bind);
+                fv.remove(&name);
                 fv
             }
             Lambda {
@@ -603,7 +611,7 @@ impl TypeCheckedExpr {
                 body,
             } => {
                 let mut fv = body.free_variables();
-                fv.insert(param.bind);
+                fv.remove(param);
                 fv
             }
             Apply(func, arg) => {
@@ -613,7 +621,7 @@ impl TypeCheckedExpr {
             }
             Assign { target, value } => {
                 let mut fv = value.free_variables();
-                fv.insert(target.bind);
+                fv.insert(target.clone());
                 fv
             }
         }
