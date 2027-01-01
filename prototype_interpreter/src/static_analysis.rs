@@ -4,7 +4,7 @@ use crate::TypeCheckedExpr;
 use crate::ast::{Expr, ExprKind};
 use crate::error::InterpreterError;
 use crate::eval::Value;
-use crate::resolve::BindingId;
+use crate::resolve::{BindingId, ResolvedName};
 
 #[warn(dead_code)]
 #[derive(Debug)]
@@ -101,4 +101,10 @@ impl Expr {
     }
 }
 
-impl TypeCheckedExpr {}
+impl TypeCheckedExpr {
+    pub fn analyze_captures(&self) -> Vec<ResolvedName> {
+        match &self.kind {
+            _ => todo!(),
+        }
+    }
+}
